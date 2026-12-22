@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raad het jaar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#160f3a;--bg2:#241a5c;--ink:#fff;--soft:#b9b2e6;--acc:#ff3d7f;--ok:#2fe0a0;--bad:#ff6b4a;--card:#fff;--cardink:#160f3a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+body{min-height:100vh;background:radial-gradient(120% 60% at 50% 0%,#3a2a8a 0%,var(--bg) 60%) fixed}
+main{max-width:720px;margin:0 auto;padding:20px 16px 60px}
+h1{font:400 clamp(40px,11vw,64px)/1 Anton,Impact,sans-serif;margin:8px 0 4px;letter-spacing:.5px}
+h2{font:400 28px/1.1 Anton,Impact,sans-serif;margin:0 0 12px}
+p{margin:0 0 12px}.soft{color:var(--soft)}
+button{font:700 17px Inter,sans-serif;border:0;border-radius:14px;padding:14px 18px;min-height:48px;cursor:pointer;background:var(--bg2);color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.main{background:var(--acc);color:#fff;width:100%;font-size:20px;padding:18px}
+button:disabled{opacity:.4}
+input{font:16px Inter,sans-serif;padding:12px 14px;border-radius:12px;border:2px solid var(--bg2);background:#0e0a28;color:var(--ink);width:100%}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.hide{display:none!important}
+#players{display:grid;gap:8px;margin:12px 0}
+.pl{display:flex;gap:8px}.pl button{flex:none;padding:0 16px}
+.scores{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:10px 0 18px}
+.sc{flex:none;background:var(--bg2);border-radius:12px;padding:6px 12px;font-weight:600;font-size:14px}
+.sc.on{background:var(--acc)}
+.sc b{font-size:18px;margin-left:6px}
+.turn{font:400 30px/1.1 Anton,sans-serif;margin:0 0 14px}
+.turn span{color:var(--acc)}
+.disc{position:relative;width:min(62vw,260px);aspect-ratio:1;margin:6px auto 18px;border-radius:50%;background:repeating-radial-gradient(circle,#0b0820 0 3px,#1a1345 3px 6px);display:grid;place-items:center;border:0;padding:0;box-shadow:0 20px 50px #0008}
+.disc::after{content:"";position:absolute;width:34%;aspect-ratio:1;border-radius:50%;background:var(--acc)}
+.disc .lbl{position:relative;z-index:1;font:400 44px Anton,sans-serif;color:#fff}
+.disc.spin{animation:spin 2.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.disc.spin{animation:none}}
+.mystery{background:var(--card);color:var(--cardink);border-radius:18px;padding:18px;text-align:center;margin-bottom:16px}
+.mystery .y{font:400 56px/1 Anton,sans-serif}
+.mystery .t{font-weight:800;font-size:20px;margin-top:6px}
+.mystery .a{color:#5a5480}
+.mystery .n{font-size:13px;color:#5a5480;margin-top:4px}
+.verdict{font:400 30px Anton,sans-serif;text-align:center;margin:0 0 12px}
+.verdict.ok{color:var(--ok)}.verdict.bad{color:var(--bad)}
+.tl{display:flex;flex-direction:column;gap:6px;margin:8px 0 18px}
+.tc{display:flex;gap:12px;align-items:center;background:var(--card);color:var(--cardink);border-radius:12px;padding:8px 12px}
+.tc .y{font:400 26px Anton,sans-serif;flex:none;width:58px}
+.tc .t{font-weight:700;font-size:14px;line-height:1.25}
+.tc .a{font-size:13px;color:#5a5480}
+.slot{border:2px dashed #5b4fb0;background:transparent;color:var(--soft);border-radius:12px;min-height:44px;padding:8px;font-size:14px;font-weight:600}
+.slot.sel{border-style:solid;border-color:var(--acc);background:#ff3d7f22;color:#fff}
+.slot.lock{pointer-events:none;opacity:.5}
+a{color:#fff}
+.small{font-size:13px}
+.win{text-align:center;padding:40px 0}
+.win h1{color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+<section id="setup">
+<h1>Raad het jaar</h1>
+<p class="soft">Muziekspel met de playlist "La Douce France". Het nummer speelt, niemand ziet de titel. Leg het op de juiste plek in je tijdlijn.</p>
+<h2>Spelers</h2>
+<div id="players"></div>
+<div class="row"><button id="addP">+ Speler</button></div>
+<p style="margin-top:18px">Kaarten om te winnen</p>
+<div class="row"><input id="goal" type="number" min="3" max="30" value="10" inputmode="numeric"></div>
+<p class="soft small" style="margin-top:10px">Elke speler start met één open kaart. Op jouw beurt: tik op ▶, luister, kies waar het nummer in je tijdlijn hoort en onthul. Juist geplaatst? Dan mag je de kaart houden.</p>
+<button class="main" id="start" style="margin-top:12px">Start het spel</button>
+<p id="resume" class="hide" style="margin-top:12px"><button id="resBtn" style="width:100%">Verder met vorig spel</button></p>
+</section>
+
+<section id="game" class="hide">
+<div class="scores" id="scores"></div>
+<p class="turn">Beurt van <span id="who"></span></p>
+<button class="disc" id="disc" aria-label="Speel het nummer"><span class="lbl" id="discLbl">▶</span></button>
+<div id="revealBox" class="hide">
+<p class="verdict" id="verdict"></p>
+<div class="mystery" id="card"></div>
+</div>
+<p class="soft small" id="hint">Tik op de plaat om het nummer te starten. Kies daarna een plek in je tijdlijn.</p>
+<div class="tl" id="tl"></div>
+<div class="row" id="acts">
+<button class="main" id="reveal" disabled>Onthul</button>
+</div>
+<div class="row hide" id="acts2" style="margin-top:0">
+<button class="main" id="next">Volgende speler</button>
+</div>
+<div class="row" style="margin-top:12px">
+<button id="skip">Ander nummer</button>
+<button id="quit">Menu</button>
+</div>
+<p class="small soft" id="left" style="margin-top:14px"></p>
+</section>
+
+<section id="winner" class="hide win">
+<p class="soft">Winnaar</p>
+<h1 id="wname"></h1>
+<p id="wtxt"></p>
+<button class="main" id="again">Nieuw spel</button>
+</section>
+</main>
+<script>
+{
+const DECK=[{"id":"1m0UFnuTktOkksvjbF9z0m","t":"Ramenez la coupe à la maison","a":"Vegedream","y":2018,"p":"b2abcc93893a2ee0f7ac1450ea958cf01cbd4fb8","n":""},{"id":"1xzBco0xcoJEDXktl7Jxrr","t":"Mo Bamba","a":"Sheck Wes","y":2017,"p":"5fb77f9670044e9f83b42cdc33bf07232328ae4d","n":""},{"id":"2JbO1rep5Um3RAKB8szQrR","t":"Barking","a":"Ramz","y":2017,"p":"b4e9f61fe82ce480557a572a5c10a487a03a099a","n":""},{"id":"2S4exmZO3aVEcoxLdKhC47","t":"Panamera","a":"Ashafar","y":2019,"p":"46c04a0a62eccffa62dfc89ba3b9bad071c0454e","n":""},{"id":"6phZ9iQDWrB11ZPRjNDdNS","t":"Go, Acid! - Used Remix","a":"Acid, Used, Joost, Apson","y":2022,"p":"da6a297adca8797366c2cb0d2be99033a2ac5f36","n":""},{"id":"7gsXdbcl2ndPAIj7auIGij","t":"Snow Crystal","a":"Babalos","y":2019,"p":"8148d23719b9e336bce1c5052d564925b147d058","n":""},{"id":"52LJ3hyknOijCrE5gCD0rE","t":"L'Amour Toujours","a":"GIGI D'AGOSTINO","y":1999,"p":"9c53fd1e8957dafc9f81e43c5d51274282f47052","n":""},{"id":"1hCUDhTF5sLEQHW7TXGKP6","t":"Wat Zullen We Drinken","a":"Sefa, MC Focus","y":2018,"p":"28fba3035b2738f1503f9166b88d9c00ce60aae3","n":""},{"id":"72lQhFytmSrEVWBiYUWkcR","t":"Ik Moet Zuipen!","a":"PartyfrieX, Schorre Chef","y":2017,"p":"c707f60f938eeb76348b2fe9bea0a6571fafce62","n":""},{"id":"1jJci4qxiYcOHhQR247rEU","t":"Kids","a":"MGMT","y":2007,"p":"b076470606eaa3c458201fc207afcae6b71dede7","n":""},{"id":"6Sy9BUbgFse0n0LPA5lwy5","t":"Sandstorm","a":"Darude","y":1999,"p":"9e6a0d658fc0c31398bfc2e56abc54fade24115c","n":""},{"id":"4qVDLZVE3cQDfVuupXoJLD","t":"Oasis","a":"Mark With a K","y":2009,"p":"67236894d71622a1d25fee0fa7349658d2440662","n":""},{"id":"1gmuuGzkk9B9kAflTnSOid","t":"Mistakes","a":"Used","y":2019,"p":"a30c66a490a1f8db4b0aed05112d49d0d7de1296","n":""},{"id":"4u2dQmcZaFAu0fKXGmIf96","t":"Techno toujours pareil","a":"Salut C'est Cool","y":2015,"p":"10fbd27a11e7a3522d68f551e24542e7d711f651","n":""},{"id":"5A6OHHy73AR5tLxgTc98zz","t":"Black and Yellow","a":"Wiz Khalifa","y":2010,"p":"971e63e8dd67db27dccb59dab22a559bcb31b22c","n":""},{"id":"4Li2WHPkuyCdtmokzW2007","t":"Ni**as In Paris","a":"JAŸ-Z, Kanye West","y":2011,"p":"74a43f4b201a974603ad47f3917d0388e60d28f4","n":""},{"id":"5HQVUIKwCEXpe7JIHyY734","t":"Young, Wild & Free (feat. Bruno Mars)","a":"Snoop Dogg, Wiz Khalifa, Bruno Mars","y":2011,"p":"45cf05c4798c3265393d56e70622e104bc28991e","n":""},{"id":"1Mze7crzF9BWo82DiAsmjj","t":"Tour","a":"Macky Gee","y":2017,"p":"c0cbe73f0a26ef59495fa099ffc4fa639789dd0d","n":""},{"id":"6LW3Z1GqbL78TIjfDyg4zp","t":"Afterglow","a":"Wilkinson, Becky Hill","y":2013,"p":"37624671fb26ceec2113ea5b73fa9a1e16d2139a","n":""},{"id":"4sCSUQnWQ6HJsOMjfPicdn","t":"Danza Kuduro","a":"Don Omar, Lucenzo","y":2010,"p":"ea6dd532aba940eceb29ed4b38773c767112aefb","n":""},{"id":"6KGHsN5QI0qunsADx3e51i","t":"C’est la vie","a":"Khaled","y":2012,"p":"d36acd95a4e9dc0b16069fc5f9b9795bcea3278f","n":""},{"id":"6EXBuSzvrurcYbizwelIok","t":"Me Gabber","a":"Jebroer","y":2016,"p":"eff0550206780886e7985099b68f95067b05c82f","n":""},{"id":"4yOU9FaCmFFo2qfy1FHIe3","t":"Désenchantée","a":"Kate Ryan","y":2002,"p":"4711e42c0656b921130413f40e1470d46e4883b6","n":""},{"id":"1qt9COCAqTZbWhESNHOqer","t":"Oh My - DJ Paul Elstak's Hardcore Mix","a":"The Partysquad, Paul Elstak","y":2017,"p":"fb674a4dd3358f8594c9d53da958b18ac9f50a4d","n":""},{"id":"0GiwV6v3AgJfdu59tj719Y","t":"Pump It Up","a":"Endor","y":2019,"p":"cfef87064b2c6539392c464040beac3cffa6c732","n":""},{"id":"2t8yVaLvJ0RenpXUIAC52d","t":"a lot","a":"21 Savage","y":2018,"p":"38d20808b3775e512165d07f373845e9384f5e12","n":""},{"id":"5eqK0tbzUPo2SoeZsov04s","t":"Bank Account","a":"21 Savage","y":2017,"p":"35e50885ea3c7a1fc34adc245d3600d9f2156bb6","n":""},{"id":"7sO5G9EABYOXQKNPNiE9NR","t":"Ric Flair Drip (with Metro Boomin)","a":"Offset, Metro Boomin","y":2017,"p":"89cee86b4663ac093731d7a433491dd71e286f61","n":""},{"id":"7floNISpH8VF4z4459Qo18","t":"Look At Me!","a":"XXXTENTACION","y":2016,"p":"7add0b609734fafbb2a8284bd5821203d41b46c2","n":""},{"id":"74lnM5V6ecvoTPV0fvptx9","t":"Nuketown (feat. Juice WRLD)","a":"Ski Mask The Slump God, Juice WRLD","y":2018,"p":"0d4d65cbfceb2c03f8baede1eeaebe1ce2762b91","n":""},{"id":"6b37xrsNCWYIUphFBazqD6","t":"Me Gustas Tu","a":"Manu Chao","y":2001,"p":"452081948f544e5d11bd27ba83b02c0b8e219917","n":""},{"id":"6WFQsZZa81anp9BkqZMyTb","t":"Wavin' Flag - Coca-Cola® Celebration Mix","a":"K'NAAN","y":2010,"p":"4159be9ddf4cf31de1f236ce5dbd90884cfc7948","n":"Origineel: 2009"},{"id":"3bidbhpOYeV4knp8AIu8Xn","t":"Can't Hold Us (feat. Ray Dalton)","a":"Macklemore & Ryan Lewis, Ray Dalton","y":2011,"p":"989bcb16f82e4cfcbfebdf8cf0dd91abe86c84d1","n":""},{"id":"7FKjSGLcD6feZM2kxSGWn0","t":"C'est beau la bourgeoisie - Radio Edit","a":"Discobitch","y":2008,"p":"768e7f7d7b8384b45bab8968fce957808cef9e7f","n":""},{"id":"18rHGxr6QDiPieSTo7cUGL","t":"Everytime We Touch - Hardwell & Maurice West Remix","a":"Cascada, Maurice West","y":2018,"p":"5426c06f35f3dd30eb9a7a640c86ffc8ce0ddecb","n":"Origineel: 2005"},{"id":"7KPZwV0b7aFQXhIPahLJdZ","t":"Bittersweet Baby","a":"blackwave., Konteks","y":2019,"p":"ff5fc412f28c3034e9be1c2c00c6a81d632e2fb8","n":""},{"id":"2wSKzkZZJo45qRCBxM13wk","t":"Elusive","a":"blackwave., David Ngyah","y":2019,"p":"f3ccb667906f5267f01f293b31ffa9a00d6475aa","n":""},{"id":"0dWOFwdXrbBUYqD9DLsoyK","t":"BLEACH","a":"BROCKHAMPTON","y":2017,"p":"1f433af550f03c17190b9d2d334a9d4b94a7566e","n":""},{"id":"6U0FIYXCQ3TGrk4tFpLrEA","t":"SUGAR","a":"BROCKHAMPTON","y":2019,"p":"14e312b1b6b8c978c53d8a8e32d9c03975da1b9e","n":""},{"id":"46curRTEfp3Ta9VZ0MqCQW","t":"Tegen Ons","a":"Uberdope","y":2009,"p":"e54a02289cc21ede4fe75447ef2e131fae465885","n":""},{"id":"14ujTpmfUTNGtVvlKI17DU","t":"Niet Te Doen","a":"Uberdope","y":2015,"p":"0eedf9143c9eed897d2de58690efc253cee564a3","n":""},{"id":"6JRLFiX9NJSoRRKxowlBYr","t":"Is This Love","a":"Bob Marley & The Wailers","y":1978,"p":"8bbaf3fbb1801c0b9a94fdec7d4eaa69f5b36a9f","n":""},{"id":"6A9mKXlFRPMPem6ygQSt7z","t":"Three Little Birds","a":"Bob Marley & The Wailers","y":1977,"p":"30af46efcab458c3535755bc384cef034e2519b1","n":""},{"id":"4VK6BFsd38Gl9jDuLdPMZw","t":"Your House","a":"Steel Pulse","y":1978,"p":"1e8ba4de549721b860890995e41712d0e3e54739","n":""},{"id":"0TmNykjoKoJLnpZdbVsoip","t":"Ku Klux Klan","a":"Steel Pulse","y":1978,"p":"14f9ef95ae7ad2187b1d0251e0fa3ee73524f131","n":""},{"id":"6cmViVLv84w4xcPLGWUcqS","t":"Paradise","a":"Flitz&Suppe, JUICEB☮X, Psalm Trees","y":2021,"p":"ea25763628bcb2a3ff3ac57f677d30624ebf8986","n":""},{"id":"6PliAEoxOYMqphGL90e3fV","t":"Realize Now","a":"blackwave., YellowStraps","y":2019,"p":"5e30843063c8b390758971e1d0823263ba67c791","n":""},{"id":"2SDx0PooHZI1SQKR0y44bs","t":"Grace Kelly","a":"MIKA","y":2007,"p":"2dfc3bfee24162d5caa94c0056b78a022b3dc07c","n":""},{"id":"3MnAsEBBsEj86d03RgO4EM","t":"Fairytale","a":"Alexander Rybak","y":2009,"p":"f491c681051d9fd5d39329817d197ae67b3e969e","n":""},{"id":"79s5XnCN4TJKTVMSmOx8Ep","t":"Dior","a":"Pop Smoke","y":2019,"p":"51bcf80f59f29fb120e41648731b894d96d5cb03","n":""},{"id":"2qnofC5iQ59bzQuEN1UhUl","t":"Nee je hoeft niet naar huis vannacht","a":"Rock Feast","y":2012,"p":"ff4c740dfb57299a8c09c0514756710a86fd4e08","n":""},{"id":"652hWPdOUIkKv3a4HJDzBv","t":"Slapeloze Nachten","a":"The Opposites","y":2012,"p":"0dec01e2283bbc9ca9d5647f462b3cb25c4420b0","n":""},{"id":"3u5N55tHf7hXATSQrjBh2q","t":"Freed From Desire","a":"Gala, Molella, Phil Jay","y":1996,"p":"cf3b7cab9a6a4ef13de72b8ae6cc0f4019867eaf","n":""},{"id":"2yAVzRiEQooPEJ9SYx11L3","t":"Blue (Da Ba Dee) - Gabry Ponte Ice Pop Radio","a":"Eiffel 65, Gabry Ponte","y":1998,"p":"bbac41684f243a85862b5c010ec7c38e1a8bef5e","n":"Remix van het origineel uit 1998"},{"id":"75FEaRjZTKLhTrFGsfMUXR","t":"Running Up That Hill (A Deal With God)","a":"Kate Bush","y":1985,"p":"861d26b52ece3e3ad72a7dc3463daece3478801a","n":""},{"id":"6R98E4dBymDvsXRPZlPk3e","t":"Calling","a":"DJ Licious","y":2016,"p":"e5b1fd8df64134104c12820c9bbab07625008d67","n":""},{"id":"1Jj6MF0xDOMA3Ut2Z368Bx","t":"Time After Time","a":"Cyndi Lauper","y":1984,"p":"c4e6035f15f67ad24c5f19044a06fd0ac7b30e2e","n":""},{"id":"5UqCQaDshqbIk3pkhy4Pjg","t":"Levels - Radio Edit","a":"Avicii","y":2011,"p":"6f972a909a0afdc26ae7a6c456e6722a5536e66d","n":""},{"id":"3LIaJyHeA9lxmskbFaez44","t":"Lay All Your Love On Me","a":"ABBA","y":1980,"p":"36f9f1b36c0b6ebbdeb2788083327c806a3f5e6a","n":""},{"id":"7rWgGyRK7RAqAAXy4bLft9","t":"Angeleyes","a":"ABBA","y":1979,"p":"df743482a82573f3c13c632f30e04373dab7df8e","n":""},{"id":"1H5VQuShs4qfwBXyHF0PeH","t":"Narcotic - Radio Edit","a":"Liquido","y":1998,"p":"54729d7f409e4a4dbdd64f9aafb8573c0dd993d9","n":""},{"id":"6eQQLxpKeoNqwT90zSD4Em","t":"Summer Jam 2003 - Remix","a":"The Underdog Project, Summermix","y":2003,"p":"2148f113c01bc140a67b99f14537dd3791fb3d1d","n":""},{"id":"0GjEhVFGZW8afUYGChu3Rr","t":"Dancing Queen","a":"ABBA","y":1976,"p":"1116076e3d1538852d6605ada1fd7130c8fc75a5","n":""},{"id":"3vkQ5DAB1qQMYO4Mr9zJN6","t":"Gimme! Gimme! Gimme! (A Man After Midnight)","a":"ABBA","y":1979,"p":"02603b1ac0f95d780cdda0f09ed9c19cdb53089f","n":""},{"id":"003vvx7Niy0yvhvHt4a68B","t":"Mr. Brightside","a":"The Killers","y":2004,"p":"848b1bd5544e82f62f9cfcec65362d0f5369781f","n":""},{"id":"6PwjJ58I4t7Mae9xfZ9l9v","t":"Somebody Told Me","a":"The Killers","y":2004,"p":"9d5dccc54383f11aace0193ad05d28f6573be190","n":""},{"id":"5FVd6KXrgO9B3JPmC8OPst","t":"Do I Wanna Know?","a":"Arctic Monkeys","y":2013,"p":"006bc465fe3d1c04dae93a050eca9d402a7322b8","n":""},{"id":"7i9763l5SSfOnqZ35VOcfy","t":"Heavydirtysoul","a":"Twenty One Pilots","y":2015,"p":"1450b6e8ea0a5d0af01e132a7ab70d9016f6ae4d","n":""},{"id":"1ot6jEe4w4hYnsOPjd3xKQ","t":"I'm So Excited","a":"The Pointer Sisters","y":1982,"p":"233c66ecad027c7a483ea286bf892afef40f0a02","n":""},{"id":"0uMMLry3hzWGn3q3loqMkm","t":"La Bamba","a":"Los Lobos","y":1987,"p":"7d99bed1d9ec6051f7ca9391e4cb79e1b66342b4","n":""},{"id":"791WQUn8PePLamJVPgGKZC","t":"Café Del Mar - Three 'N One Radio Edit","a":"Energy 52, Three 'N One","y":1997,"p":"37c37a4e8b626c196991d313d33f92262d22a296","n":"Origineel: 1993"},{"id":"5gwLIRjGFf3hXuHoKEsWLg","t":"No Goodbye","a":"Paul Kalkbrenner","y":2019,"p":"2dbdcebb8c0cd73f1af137d53dc0e90c991d3242","n":""},{"id":"0nLiqZ6A27jJri2VCalIUs","t":"Nothing Else Matters","a":"Metallica","y":1991,"p":"adcce97eb806b9bcf80b585dc9b5f126b9b7740d","n":""},{"id":"4ih3dyFZoeTdaeJW9mPbOI","t":"Mr. Vain - Original Radio Edit","a":"Culture Beat","y":1993,"p":"43ae748faf0282c8db366cc6ad1e6786040db88a","n":""},{"id":"7N3PAbqfTjSEU1edb2tY8j","t":"Jump - 2015 Remaster","a":"Van Halen","y":1984,"p":"86b253d59e8485604c5cdcba34b67caa9307c17f","n":""},{"id":"6Y2Iig2MYIFW2iTTPIKaB8","t":"Virtual Zone - (Tom Boonen Remix)","a":"Virtual Zone","y":2012,"p":"baa172e95c9ed85fe69a78843edcce99dc621a3d","n":""},{"id":"75QQrBGwVWRO4AHcF0x1dF","t":"Vamos A La Playa (Radio Edit)","a":"Hak op de Tak, Barry Fest","y":2019,"p":"ee43600addee239f9724b0418d6d5ae6da2bdf18","n":""},{"id":"1pdoK6VJe8wwp86SrfByx0","t":"Bonzai Channel One - Original Remastered Mix","a":"Thunderball","y":1996,"p":"08987f3b4777d97bdd1a476b2c6fb8d66286d61f","n":""},{"id":"2xaFtNhCw5Q4hn1EKsrkLv","t":"Freestyler - Radio Edit","a":"Bomfunk MC's","y":1999,"p":"8b8a8433d5e465d4d2a26a5ea6b293f345080349","n":""},{"id":"1mBmd558ZnPKZx7Xk51oEa","t":"Lift Me Up","a":"Moby","y":2005,"p":"3bf075fcb6da18e7a6b3abc2aad95c1adc2db351","n":""},{"id":"4w47YE9rjhmZUdtZjSCb82","t":"J'me tire","a":"GIMS","y":2013,"p":"249ef6db07fd2bded257d4c58d4793ac57739f3e","n":""},{"id":"7AVyve7cFYTd51ha5i9kE2","t":"Down Under (feat. Colin Hay)","a":"Luude, Colin Hay","y":2021,"p":"23ee68f4c737e1162a7bfd20224040b7426f3f1c","n":""},{"id":"0yx5eBLk3AGOH5EruCqLDx","t":"Hardcore Vibes","a":"Dune","y":1995,"p":"e48c62c514c50583f0830c3eb02c9172d84271d9","n":""},{"id":"2bDENJyfbxj0neGiXUFvIX","t":"Legendary","a":"Welshly Arms","y":2017,"p":"4d12b386924576d591b09794f9f3c43536b5d64e","n":""},{"id":"4rjA5kJJWbwU1prXCvg6Fk","t":"Grey","a":"Kölsch","y":2017,"p":"4befe1524ef9cde81749ca71a47b1b19eafa8995","n":""},{"id":"5plDcIUqvmCsbc1rvJRfk1","t":"Loreley","a":"Kölsch","y":2013,"p":"24bcdd064e5f09bbdab250e27597773981525164","n":""},{"id":"3v2oAQomhOcYCPPHafS3KV","t":"Opus","a":"Eric Prydz","y":2016,"p":"ec71f9c7e63197fab3cb1098f3eb82f6c18fc33c","n":""},{"id":"6X6Ow0iioCrYQSK1QDHQbC","t":"The Age Of Love - Charlotte de Witte & Enrico Sangiuliano Remix","a":"Age Of Love, Charlotte de Witte, Enrico Sangiuliano","y":2021,"p":"050ed3fd5a180b67a4d879a7d2c53aded25695f8","n":""},{"id":"5AnOcguuDQN23hDqEdtkpw","t":"Max Verstappen (hoe heet de zoon van…)","a":"Tim Schalkx","y":2020,"p":"e526b0d021996faffa92c35ec963dc39ede03ebf","n":""},{"id":"0nONPic3S3n7xEQRSwnTQR","t":"Super Max!","a":"Pitstop Boys","y":2016,"p":"5a88acd5007f8e075642714158adcafc5544d11a","n":""},{"id":"6or1bKJiZ06IlK0vFvY75k","t":"Rap God","a":"Eminem","y":2013,"p":"b16c7465d64cbd4ade2c5f41cab76c88e9e5e4ee","n":""},{"id":"57iDDD9N9tTWe75x6qhStw","t":"Bitter Sweet Symphony - Remastered 2016","a":"The Verve","y":1997,"p":"8b56a0a99ec6675ac20c4c9d69565897e510c491","n":""},{"id":"5wYCh7qstEulWjDIkieJ0T","t":"Who Knows","a":"Protoje, Chronixx","y":2015,"p":"a2fe855a922231158a89e41a96311583142e52f2","n":""},{"id":"2WQKHNETUytUGsD32TTNeO","t":"Medication","a":"Damian Marley, Stephen Marley","y":2017,"p":"8f43b9612a0e69307bdff0df4f4b6729f64d8d11","n":""},{"id":"2HTzzn4hP4PHlX2nLotWF4","t":"Paris City Jazz","a":"Bellaire","y":2018,"p":"eef08197c4e8f24e8f43041244799ccd7a508148","n":""},{"id":"6ONx1lypeMXpUtbEKMr2zb","t":"Cycles","a":"Ricky Razu","y":2018,"p":"421f9392a2ac99a44250b8779d5b425680309909","n":""},{"id":"3zu3mIhRL3YlGHC5IQuduR","t":"Coastin'","a":"Ricky Razu","y":2019,"p":"296400044549c99783ff29cada8e2fa396328f31","n":""},{"id":"6jXJmMCmEXC8SmZTK0KId6","t":"Left Hand Free","a":"alt-J","y":2014,"p":"3bdf96e60a34960095c5ce8574a653d71da28f9d","n":""},{"id":"0fYVliAYKHuPmECRs1pbRf","t":"Renegades","a":"X Ambassadors","y":2015,"p":"92f258da5f3cef5f8790040f4d601dbb27c2516b","n":""}];
+const PRE='https://p.scdn.co/mp3-preview/';
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='raad-het-jaar-v1';
+let S=null,audio=new Audio(),sel=null,revealed=false,playing=false;
+audio.preload='auto';
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+const names=['','','',''];
+function drawPlayers(){
+  $('players').innerHTML=names.map((n,i)=>`<div class="pl"><input id="p${i}" placeholder="Speler ${i+1}" value="${esc(n)}" autocomplete="off"><button data-rm="${i}" aria-label="Verwijder">✕</button></div>`).join('');
+}
+$('players').addEventListener('input',e=>{const i=+e.target.id.slice(1);names[i]=e.target.value});
+$('players').addEventListener('click',e=>{const i=e.target.dataset.rm;if(i!==undefined&&names.length>1){names.splice(+i,1);drawPlayers()}});
+$('addP').onclick=()=>{names.push('');drawPlayers();$('p'+(names.length-1)).focus()};
+
+function start(){
+  const ps=names.map((n,i)=>n.trim()||('Speler '+(i+1)));
+  const order=shuffle(DECK.map((_,i)=>i));
+  const players=ps.map(n=>({n,tl:[order.pop()]}));
+  players.forEach(p=>p.tl.sort((a,b)=>DECK[a].y-DECK[b].y));
+  S={players,order,cur:0,song:order.pop(),goal:Math.max(3,+$('goal').value||10)};
+  save();show('game');newTurn();
+}
+function show(id){['setup','game','winner'].forEach(s=>$(s).classList.toggle('hide',s!==id))}
+
+function newTurn(){
+  stop();sel=null;revealed=false;
+  $('revealBox').classList.add('hide');$('acts').classList.remove('hide');$('acts2').classList.add('hide');
+  $('reveal').disabled=true;$('hint').classList.remove('hide');
+  audio.src=PRE+DECK[S.song].p;audio.load();
+  draw();
+}
+function draw(){
+  const p=S.players[S.cur];
+  $('who').textContent=p.n;
+  $('scores').innerHTML=S.players.map((q,i)=>`<div class="sc${i===S.cur?' on':''}">${esc(q.n)}<b>${q.tl.length}</b></div>`).join('');
+  let h='';
+  const slot=k=>`<button class="slot${sel===k?' sel':''}${revealed?' lock':''}" data-s="${k}">${sel===k?'Hier ✓':'Hier?'}</button>`;
+  p.tl.forEach((ci,k)=>{h+=slot(k);const c=DECK[ci];h+=`<div class="tc"><div class="y">${c.y}</div><div><div class="t">${esc(c.t)}</div><div class="a">${esc(c.a)}</div></div></div>`});
+  h+=slot(p.tl.length);
+  $('tl').innerHTML=h;
+  $('left').textContent=`Nog ${S.order.length} nummers in de stapel · winnen met ${S.goal} kaarten`;
+}
+$('tl').addEventListener('click',e=>{const k=e.target.dataset.s;if(k===undefined||revealed)return;sel=+k;$('reveal').disabled=false;draw()});
+
+function stop(){audio.pause();playing=false;$('disc').classList.remove('spin');$('discLbl').textContent='▶'}
+$('disc').onclick=async()=>{
+  if(playing){stop();return}
+  try{await audio.play();playing=true;$('disc').classList.add('spin');$('discLbl').textContent='❚❚'}
+  catch(e){$('hint').textContent='Afspelen lukt niet. Tik nog eens, of kies "Ander nummer".'}
+};
+audio.addEventListener('ended',stop);
+audio.addEventListener('error',()=>{if(audio.src)$('hint').textContent='Dit nummer laadt niet. Kies "Ander nummer".'});
+
+$('reveal').onclick=()=>{
+  if(sel===null)return;
+  revealed=true;
+  const p=S.players[S.cur],c=DECK[S.song];
+  const lo=sel>0?DECK[p.tl[sel-1]].y:-1e9,hi=sel<p.tl.length?DECK[p.tl[sel]].y:1e9;
+  const ok=c.y>=lo&&c.y<=hi;
+  if(ok){p.tl.splice(sel,0,S.song)}
+  $('verdict').textContent=ok?'Juist!':'Mis!';
+  $('verdict').className='verdict '+(ok?'ok':'bad');
+  $('card').innerHTML=`<div class="y">${c.y}</div><div class="t">${esc(c.t)}</div><div class="a">${esc(c.a)}</div>${c.n?`<div class="n">${esc(c.n)}</div>`:''}<div class="small" style="margin-top:8px"><a style="color:#160f3a" href="https://open.spotify.com/track/${esc(c.id)}" target="_blank" rel="noopener">Volledig in Spotify</a></div>`;
+  $('revealBox').classList.remove('hide');$('acts').classList.add('hide');$('acts2').classList.remove('hide');$('hint').classList.add('hide');
+  save();draw();
+  if(ok&&p.tl.length>=S.goal){setTimeout(()=>{stop();$('wname').textContent=p.n;$('wtxt').textContent=`${p.tl.length} kaarten juist geplaatst.`;localStorage.removeItem(KEY);show('winner')},1800)}
+};
+function nextSong(){if(!S.order.length)S.order=shuffle(DECK.map((_,i)=>i).filter(i=>!S.players.some(p=>p.tl.includes(i))));S.song=S.order.pop()}
+$('next').onclick=()=>{S.cur=(S.cur+1)%S.players.length;nextSong();save();newTurn()};
+$('skip').onclick=()=>{if(revealed)return;nextSong();save();newTurn()};
+$('quit').onclick=()=>{stop();show('setup');$('resume').classList.remove('hide')};
+$('resBtn').onclick=()=>{S=S||load();if(S){show('game');newTurn()}};
+$('again').onclick=()=>{S=null;show('setup');$('resume').classList.add('hide')};
+$('start').onclick=start;
+
+drawPlayers();
+const old=load();if(old&&old.players){S=old;S.players.forEach((p,i)=>names[i]=p.n);drawPlayers();$('resume').classList.remove('hide')}
+}
+</script>
+</body>
+</html>
