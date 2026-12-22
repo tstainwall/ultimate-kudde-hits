@@ -58,17 +58,38 @@ a{color:#fff}
 </style>
 </head>
 <body>
+<style>
+.end{font:400 18px Anton,sans-serif;color:var(--soft);display:flex;align-items:center;gap:8px;margin:2px 0}
+.end::after{content:"";flex:1;height:2px;background:#3a2f80}
+.panel{background:var(--bg2);border-radius:16px;padding:14px;margin:0 0 14px}
+.panel h3{margin:0 0 4px;font-size:17px}
+.panel p{font-size:14px;color:var(--soft);margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{flex:1 1 40%;background:#0e0a28;font-size:15px;min-height:44px;padding:10px}
+.chips button.on{background:var(--ok);color:#06231a}
+.chips button.steal{background:var(--acc)}
+.sc i{font-style:normal;margin-left:8px;color:#ffd36b}
+.sc.on i{color:#fff}
+.msg{font-weight:700;color:var(--ok);margin:8px 0 0}
+</style>
 <main>
 <section id="setup">
 <h1>Raad het jaar</h1>
-<p class="soft">Muziekspel met de playlist "La Douce France". Het nummer speelt, niemand ziet de titel. Leg het op de juiste plek in je tijdlijn.</p>
-<h2>Spelers</h2>
+<p class="soft">Muziekspel met de playlist "La Douce France". Het nummer speelt, niemand ziet de titel.</p>
+<h2>Teams</h2>
 <div id="players"></div>
-<div class="row"><button id="addP">+ Speler</button></div>
+<div class="row"><button id="addP">+ Team</button></div>
 <p style="margin-top:18px">Kaarten om te winnen</p>
 <div class="row"><input id="goal" type="number" min="3" max="30" value="10" inputmode="numeric"></div>
-<p class="soft small" style="margin-top:10px">Elke speler start met één open kaart. Op jouw beurt: tik op ▶, luister, kies waar het nummer in je tijdlijn hoort en onthul. Juist geplaatst? Dan mag je de kaart houden.</p>
-<button class="main" id="start" style="margin-top:12px">Start het spel</button>
+<div class="panel" style="margin-top:16px">
+<h3>Spelregels</h3>
+<p style="margin:0">1. Het team aan beurt tikt op ▶. <b>Alle teams</b> mogen roepen: wie eerst artiest + titel juist heeft, wint een <b>Orval</b>.<br>
+2. Het team aan beurt legt het nummer in zijn tijdlijn: oudste boven, nieuwste onder.<br>
+3. Onthul. Juist gelegd? Kaart erbij.<br>
+4. Fout gelegd? Een ander team mag de kaart <b>stelen voor 1 Orval</b>.<br>
+5. Eerste team aan het aantal kaarten wint.</p>
+</div>
+<button class="main" id="start">Start het spel</button>
 <p id="resume" class="hide" style="margin-top:12px"><button id="resBtn" style="width:100%">Verder met vorig spel</button></p>
 </section>
 
@@ -79,14 +100,25 @@ a{color:#fff}
 <div id="revealBox" class="hide">
 <p class="verdict" id="verdict"></p>
 <div class="mystery" id="card"></div>
+<div class="panel">
+<h3>Wie had eerst artiest + titel?</h3>
+<p>Dat team krijgt een Orval.</p>
+<div class="chips" id="guess"></div>
 </div>
-<p class="soft small" id="hint">Tik op de plaat om het nummer te starten. Kies daarna een plek in je tijdlijn.</p>
+<div class="panel hide" id="stealBox">
+<h3>Stelen voor 1 Orval</h3>
+<p id="stealTxt"></p>
+<div class="chips" id="steal"></div>
+<p class="msg hide" id="stealMsg"></p>
+</div>
+</div>
+<p class="soft small" id="hint">Tik op de plaat. Iedereen mag artiest + titel roepen. Daarna kiest het team aan beurt een plek.</p>
 <div class="tl" id="tl"></div>
 <div class="row" id="acts">
 <button class="main" id="reveal" disabled>Onthul</button>
 </div>
-<div class="row hide" id="acts2" style="margin-top:0">
-<button class="main" id="next">Volgende speler</button>
+<div class="row hide" id="acts2">
+<button class="main" id="next">Volgende team</button>
 </div>
 <div class="row" style="margin-top:12px">
 <button id="skip">Ander nummer</button>
@@ -108,51 +140,56 @@ const DECK=[{"id":"1m0UFnuTktOkksvjbF9z0m","t":"Ramenez la coupe à la maison","
 const PRE='https://p.scdn.co/mp3-preview/';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const KEY='raad-het-jaar-v1';
-let S=null,audio=new Audio(),sel=null,revealed=false,playing=false;
+const KEY='raad-het-jaar-v2';
+let S=null,audio=new Audio(),sel=null,revealed=false,playing=false,guessed=null,stolen=false,wrong=false;
 audio.preload='auto';
 
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const ins=(tl,ci)=>{let k=0;while(k<tl.length&&DECK[tl[k]].y<=DECK[ci].y)k++;tl.splice(k,0,ci)};
 
-const names=['','','',''];
+const names=['',''];
 function drawPlayers(){
-  $('players').innerHTML=names.map((n,i)=>`<div class="pl"><input id="p${i}" placeholder="Speler ${i+1}" value="${esc(n)}" autocomplete="off"><button data-rm="${i}" aria-label="Verwijder">✕</button></div>`).join('');
+  $('players').innerHTML=names.map((n,i)=>`<div class="pl"><input id="p${i}" placeholder="Team ${i+1}" value="${esc(n)}" autocomplete="off"><button data-rm="${i}" aria-label="Verwijder">✕</button></div>`).join('');
 }
 $('players').addEventListener('input',e=>{const i=+e.target.id.slice(1);names[i]=e.target.value});
 $('players').addEventListener('click',e=>{const i=e.target.dataset.rm;if(i!==undefined&&names.length>1){names.splice(+i,1);drawPlayers()}});
 $('addP').onclick=()=>{names.push('');drawPlayers();$('p'+(names.length-1)).focus()};
 
 function start(){
-  const ps=names.map((n,i)=>n.trim()||('Speler '+(i+1)));
+  const ps=names.map((n,i)=>n.trim()||('Team '+(i+1)));
   const order=shuffle(DECK.map((_,i)=>i));
-  const players=ps.map(n=>({n,tl:[order.pop()]}));
-  players.forEach(p=>p.tl.sort((a,b)=>DECK[a].y-DECK[b].y));
+  const players=ps.map(n=>({n,tl:[order.pop()],o:0}));
   S={players,order,cur:0,song:order.pop(),goal:Math.max(3,+$('goal').value||10)};
   save();show('game');newTurn();
 }
 function show(id){['setup','game','winner'].forEach(s=>$(s).classList.toggle('hide',s!==id))}
 
 function newTurn(){
-  stop();sel=null;revealed=false;
+  stop();sel=null;revealed=false;guessed=null;stolen=false;wrong=false;
   $('revealBox').classList.add('hide');$('acts').classList.remove('hide');$('acts2').classList.add('hide');
   $('reveal').disabled=true;$('hint').classList.remove('hide');
   audio.src=PRE+DECK[S.song].p;audio.load();
   draw();
 }
+function scores(){
+  $('scores').innerHTML=S.players.map((q,i)=>`<div class="sc${i===S.cur?' on':''}">${esc(q.n)}<b>${q.tl.length}</b><i>🍺${q.o}</i></div>`).join('');
+}
 function draw(){
   const p=S.players[S.cur];
   $('who').textContent=p.n;
-  $('scores').innerHTML=S.players.map((q,i)=>`<div class="sc${i===S.cur?' on':''}">${esc(q.n)}<b>${q.tl.length}</b></div>`).join('');
-  let h='';
-  const slot=k=>`<button class="slot${sel===k?' sel':''}${revealed?' lock':''}" data-s="${k}">${sel===k?'Hier ✓':'Hier?'}</button>`;
+  scores();
+  const ys=p.tl.map(ci=>DECK[ci].y);
+  const lab=k=>k===0?`Vóór ${ys[0]}`:k===ys.length?`Na ${ys[ys.length-1]}`:`Tussen ${ys[k-1]} en ${ys[k]}`;
+  const slot=k=>`<button class="slot${sel===k?' sel':''}${revealed?' lock':''}" data-s="${k}">${sel===k?'✓ ':''}${lab(k)}</button>`;
+  let h='<div class="end">↑ Oudste</div>';
   p.tl.forEach((ci,k)=>{h+=slot(k);const c=DECK[ci];h+=`<div class="tc"><div class="y">${c.y}</div><div><div class="t">${esc(c.t)}</div><div class="a">${esc(c.a)}</div></div></div>`});
-  h+=slot(p.tl.length);
+  h+=slot(p.tl.length)+'<div class="end">↓ Nieuwste</div>';
   $('tl').innerHTML=h;
   $('left').textContent=`Nog ${S.order.length} nummers in de stapel · winnen met ${S.goal} kaarten`;
 }
-$('tl').addEventListener('click',e=>{const k=e.target.dataset.s;if(k===undefined||revealed)return;sel=+k;$('reveal').disabled=false;draw()});
+$('tl').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b||revealed)return;sel=+b.dataset.s;$('reveal').disabled=false;draw()});
 
 function stop(){audio.pause();playing=false;$('disc').classList.remove('spin');$('discLbl').textContent='▶'}
 $('disc').onclick=async()=>{
@@ -163,19 +200,54 @@ $('disc').onclick=async()=>{
 audio.addEventListener('ended',stop);
 audio.addEventListener('error',()=>{if(audio.src)$('hint').textContent='Dit nummer laadt niet. Kies "Ander nummer".'});
 
+function drawGuess(){
+  $('guess').innerHTML=S.players.map((q,i)=>`<button data-g="${i}" class="${guessed===i?'on':''}">${esc(q.n)}${guessed===i?' +1 🍺':''}</button>`).join('')+`<button data-g="-1" class="${guessed===-1?'on':''}">Niemand</button>`;
+}
+function drawSteal(){
+  const box=$('stealBox');
+  if(!wrong){box.classList.add('hide');return}
+  box.classList.remove('hide');
+  if(stolen)return;
+  const c=S.players.map((q,i)=>({q,i})).filter(x=>x.i!==S.cur&&x.q.o>0);
+  $('stealTxt').textContent=c.length?'Kies het team dat steelt. De kaart komt op de juiste plek in hun tijdlijn.':'Geen enkel ander team heeft een Orval om te stelen.';
+  $('steal').innerHTML=c.map(x=>`<button class="steal" data-st="${x.i}">${esc(x.q.n)} steelt (🍺${x.q.o})</button>`).join('');
+}
+$('guess').addEventListener('click',e=>{
+  const b=e.target.closest('[data-g]');if(!b||stolen)return;
+  const g=+b.dataset.g;
+  if(guessed!==null&&guessed>=0)S.players[guessed].o--;
+  guessed=guessed===g?null:g;
+  if(guessed!==null&&guessed>=0)S.players[guessed].o++;
+  save();drawGuess();drawSteal();scores();
+});
+$('steal').addEventListener('click',e=>{
+  const b=e.target.closest('[data-st]');if(!b||stolen)return;
+  const q=S.players[+b.dataset.st];
+  q.o--;ins(q.tl,S.song);stolen=true;
+  $('steal').innerHTML='';$('stealTxt').textContent='';
+  $('stealMsg').textContent=`${q.n} heeft de kaart gestolen!`;$('stealMsg').classList.remove('hide');
+  save();scores();checkWin(q);
+});
+function checkWin(p){
+  if(p.tl.length>=S.goal){setTimeout(()=>{stop();$('wname').textContent=p.n;$('wtxt').textContent=`${p.tl.length} kaarten in de tijdlijn.`;try{localStorage.removeItem(KEY)}catch(e){}show('winner')},1800)}
+}
+
 $('reveal').onclick=()=>{
   if(sel===null)return;
   revealed=true;
   const p=S.players[S.cur],c=DECK[S.song];
   const lo=sel>0?DECK[p.tl[sel-1]].y:-1e9,hi=sel<p.tl.length?DECK[p.tl[sel]].y:1e9;
   const ok=c.y>=lo&&c.y<=hi;
-  if(ok){p.tl.splice(sel,0,S.song)}
-  $('verdict').textContent=ok?'Juist!':'Mis!';
+  wrong=!ok;
+  if(ok)p.tl.splice(sel,0,S.song);
+  $('verdict').textContent=ok?'Juist gelegd!':'Fout gelegd!';
   $('verdict').className='verdict '+(ok?'ok':'bad');
   $('card').innerHTML=`<div class="y">${c.y}</div><div class="t">${esc(c.t)}</div><div class="a">${esc(c.a)}</div>${c.n?`<div class="n">${esc(c.n)}</div>`:''}<div class="small" style="margin-top:8px"><a style="color:#160f3a" href="https://open.spotify.com/track/${esc(c.id)}" target="_blank" rel="noopener">Volledig in Spotify</a></div>`;
+  $('stealMsg').classList.add('hide');
   $('revealBox').classList.remove('hide');$('acts').classList.add('hide');$('acts2').classList.remove('hide');$('hint').classList.add('hide');
+  drawGuess();drawSteal();
   save();draw();
-  if(ok&&p.tl.length>=S.goal){setTimeout(()=>{stop();$('wname').textContent=p.n;$('wtxt').textContent=`${p.tl.length} kaarten juist geplaatst.`;localStorage.removeItem(KEY);show('winner')},1800)}
+  if(ok)checkWin(p);
 };
 function nextSong(){if(!S.order.length)S.order=shuffle(DECK.map((_,i)=>i).filter(i=>!S.players.some(p=>p.tl.includes(i))));S.song=S.order.pop()}
 $('next').onclick=()=>{S.cur=(S.cur+1)%S.players.length;nextSong();save();newTurn()};
@@ -186,7 +258,7 @@ $('again').onclick=()=>{S=null;show('setup');$('resume').classList.add('hide')};
 $('start').onclick=start;
 
 drawPlayers();
-const old=load();if(old&&old.players){S=old;S.players.forEach((p,i)=>names[i]=p.n);drawPlayers();$('resume').classList.remove('hide')}
+const old=load();if(old&&old.players){S=old;names.length=0;S.players.forEach(p=>names.push(p.n));drawPlayers();$('resume').classList.remove('hide')}
 }
 </script>
 </body>
