@@ -84,6 +84,12 @@ ol.rules{margin:6px 0 0;padding-left:20px;font-size:14px;color:var(--soft)}ol.ru
 .over small{display:block;font-weight:700;font-size:16px;opacity:.8}
 .over strong{display:block;font:400 clamp(44px,13vw,80px)/1 Anton,sans-serif;margin:8px 0 18px}
 .over span{font-size:16px;font-weight:700;opacity:.8}
+.modal{position:fixed;inset:0;z-index:8;background:#0b0720e6;display:grid;place-items:end center;padding:16px}
+.sheet{width:100%;max-width:640px;background:var(--bg2);border-radius:22px;padding:18px;margin-bottom:env(safe-area-inset-bottom)}
+.sheet .song{background:var(--card);color:var(--cardink);border-radius:16px;padding:16px;text-align:center;margin:10px 0 6px}
+.sheet .song b{display:block;font-size:21px;line-height:1.2}.sheet .song span{color:#5a5480}
+.known{background:#0e0a28;border-radius:14px;padding:10px 14px;margin:-6px 0 14px;font-size:15px}
+.known b{color:#fff}.known span{color:var(--soft)}
 .win{text-align:center;padding:40px 0}
 .win h1{color:var(--acc)}
 </style>
@@ -101,7 +107,8 @@ ol.rules{margin:6px 0 0;padding-left:20px;font-size:14px;color:var(--soft)}ol.ru
 <div class="panel" style="margin-top:16px">
 <h3>Zo werkt een beurt</h3>
 <ol class="rules">
-<li><b>Luister.</b> Iedereen mag artiest + titel roepen. Wie het eerst juist heeft, wint een <b>Orval</b>.</li>
+<li><b>Luister.</b> Iedereen mag artiest + titel roepen.</li>
+<li><b>Titel.</b> De titel verschijnt (het jaar nog niet). Wie het eerst juist had, krijgt een <b>Orval</b>.</li>
 <li><b>Leg.</b> Het team aan beurt kiest waar het nummer hoort: oudste boven, nieuwste onder.</li>
 <li><b>Stelen?</b> Een ander team mag voor 1 Orval een andere plek kiezen.</li>
 <li><b>Onthul.</b> Juist gelegd: kaart erbij. Fout en de stelers juist: kaart voor de stelers.</li>
@@ -122,12 +129,8 @@ ol.rules{margin:6px 0 0;padding-left:20px;font-size:14px;color:var(--soft)}ol.ru
 </div>
 <div id="resultBox" class="hide">
 <div class="result" id="result"></div>
-<div class="panel">
-<h3>Wie had eerst artiest + titel?</h3>
-<p>Dat team krijgt een Orval.</p>
-<div class="chips" id="guess"></div>
 </div>
-</div>
+<div class="known hide" id="known"></div>
 <div class="tl" id="tl"></div>
 <div class="panel hide" id="stealBox">
 <h3 id="stealH">Ligt dit fout volgens jullie?</h3>
@@ -147,9 +150,15 @@ ol.rules{margin:6px 0 0;padding-left:20px;font-size:14px;color:var(--soft)}ol.ru
 
 <div class="bar hide" id="bar"><div>
 <button class="main" id="act">Onthul</button>
-<div class="extra"><button id="skip">Ander nummer</button><button id="quit">Menu</button></div>
+<div class="extra"><button id="quit">Menu</button></div>
 </div></div>
 
+<div class="modal hide" id="modal"><div class="sheet">
+<h3>Wie had eerst artiest + titel?</h3>
+<p class="soft small" style="margin:0">Het jaar blijft nog geheim.</p>
+<div class="song" id="mSong"></div>
+<div class="chips" id="guess"></div>
+</div></div>
 <button class="over hide" id="over"><div><small>Geef de gsm aan</small><strong id="overName"></strong><span>Tik om te beginnen</span></div></button>
 
 <script>
@@ -160,7 +169,7 @@ const COL=['#ff3d7f','#3db8ff','#ffc23d','#2fe0a0','#c08bff','#ff8a4a','#9be15d'
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='raad-het-jaar-v2';
-let S=null,audio=new Audio(),sel=null,revealed=false,playing=false,heard=false,guessed=null,stealer=null,ssel=null,res=null;
+let S=null,audio=new Audio(),sel=null,revealed=false,playing=false,heard=false,gdone=false,guessed=null,stealer=null,ssel=null,res=null;
 audio.preload='auto';
 const col=i=>COL[i%COL.length];
 
@@ -187,7 +196,7 @@ function show(id){['setup','game','winner'].forEach(s=>$(s).classList.toggle('hi
 
 /* turn */
 function newTurn(intro){
-  stop();sel=null;revealed=false;heard=false;guessed=null;stealer=null;ssel=null;res=null;
+  stop();sel=null;revealed=false;heard=false;gdone=false;guessed=null;$('modal').classList.add('hide');stealer=null;ssel=null;res=null;
   document.documentElement.style.setProperty('--tc',col(S.cur));
   audio.src=PRE+DECK[S.song].p;audio.load();
   render();
@@ -195,29 +204,31 @@ function newTurn(intro){
   if(intro){$('overName').textContent=S.players[S.cur].n;$('over').classList.remove('hide')}
 }
 $('over').onclick=()=>$('over').classList.add('hide');
+$('known').onclick=()=>{if(!revealed&&stealer===null)openModal()};
 
-function stage(){return revealed?3:sel===null?(heard?1:0):2}
+function stage(){return revealed?4:!heard?0:!gdone?1:sel===null?2:3}
 function render(){
   const p=S.players[S.cur],st=stage();
   $('who').textContent=p.n;
   $('scores').innerHTML=S.players.map((q,i)=>`<div class="sc${i===S.cur?' on':''}" style="--tc:${col(i)}"><span class="dot" style="background:${col(i)}"></span>${esc(q.n)} <b>${q.tl.length}</b><em>🍺${q.o}</em></div>`).join('');
-  const lab=['Luister','Leg','Onthul'];
-  const at=st===0?0:st===1?1:st===2?2:3;
+  const lab=['Luister','Titel','Leg','Onthul'];
+  const at=st;
   $('steps').innerHTML=lab.map((l,i)=>`<span class="${i<at?'done':i===at?'now':''}">${i<at?'✓ ':(i+1)+'. '}${l}</span>`).join('');
   let say;
   if(st===0)say='Tik op ▶ en luister. Iedereen mag artiest + titel roepen.';
-  else if(st===1)say=`${p.n}: tik in de tijdlijn waar dit nummer hoort.`;
-  else if(st===2)say=stealer!==null?(ssel===null?`${S.players[stealer].n}: tik op een andere plek om te stelen.`:'Alles ligt. Tik op Onthul.'):'Zeker? Tik op Onthul. Andere teams kunnen nog stelen.';
+  else if(st===1)say='Geroepen? Tik onderaan om de titel te tonen.';
+  else if(st===2)say=`${p.n}: tik in de tijdlijn waar dit nummer hoort.`;
+  else if(st===3)say=stealer!==null?(ssel===null?`${S.players[stealer].n}: tik op een andere plek om te stelen.`:'Alles ligt. Tik op Onthul.'):'Zeker? Tik op Onthul. Andere teams kunnen nog stelen.';
   else say=res.ok?`${p.n} lag juist!`:res.st?`${res.st.n} steelt de kaart!`:'Niemand krijgt de kaart.';
   $('say').textContent=say;
   $('playerBox').classList.toggle('hide',revealed);
   $('resultBox').classList.toggle('hide',!revealed);
-  drawTl();drawSteal();
-  if(revealed)drawGuess();
+  drawTl();drawSteal();drawKnown();
   const a=$('act');
   if(revealed){const nx=S.players[(S.cur+1)%S.players.length];a.textContent=`Volgende: ${nx.n}`;a.disabled=false}
+  else if(!heard){a.textContent='Luister eerst';a.disabled=true}
+  else if(!gdone){a.textContent='Wie had artiest + titel?';a.disabled=false}
   else{a.textContent=sel===null?'Kies eerst een plek':(stealer!==null&&ssel===null)?'Stelers kiezen een plek':'Onthul';a.disabled=sel===null||(stealer!==null&&ssel===null)}
-  $('skip').disabled=revealed;
   $('left').textContent=`Nog ${S.order.length} nummers in de stapel · winnen met ${S.goal} kaarten`;
 }
 function drawTl(){
@@ -228,7 +239,7 @@ function drawTl(){
     if(revealed)return '';
     if(sel===k)return `<div class="guess" style="--c:${col(S.cur)}"><div class="y">?</div><div>${esc(p.n)}</div>${stealer===null?'<button data-un="1">Wijzig</button>':''}</div>`;
     if(ssel===k)return `<div class="guess" style="--c:${col(stealer)}"><div class="y">?</div><div>${esc(S.players[stealer].n)} steelt</div><button data-sun="1">Wijzig</button></div>`;
-    const can=!heard?false:stealer!==null?ssel===null:sel===null;
+    const can=!gdone?false:stealer!==null?ssel===null:sel===null;
     return `<button class="ins" data-s="${k}" ${can?'':'disabled'}>＋ ${lab(k)}</button>`;
   };
   let h='<div class="end">↑ OUDSTE</div>';
@@ -250,10 +261,10 @@ function stop(){audio.pause();playing=false;$('disc').classList.remove('spin');$
 $('disc').onclick=async()=>{
   if(playing){stop();return}
   try{await audio.play();playing=true;heard=true;$('disc').classList.add('spin');$('discLbl').textContent='❚❚';$('pTitle').textContent='Speelt nu…';$('pSub').textContent='Wie weet artiest + titel?';render()}
-  catch(e){$('pTitle').textContent='Lukt niet';$('pSub').textContent='Zet stille modus uit en tik opnieuw, of kies Ander nummer.'}
+  catch(e){$('pTitle').textContent='Lukt niet';$('pSub').textContent='Zet stille modus uit en tik opnieuw.'}
 };
 audio.addEventListener('ended',stop);
-audio.addEventListener('error',()=>{if(audio.src){$('pTitle').textContent='Laadt niet';$('pSub').textContent='Kies Ander nummer onderaan.'}});
+audio.addEventListener('error',()=>{if(audio.src){$('pTitle').textContent='Laadt niet';$('pSub').textContent='Tik opnieuw op de plaat.'}});
 
 /* steal */
 function drawSteal(){
@@ -280,6 +291,18 @@ $('steal').addEventListener('click',e=>{
 });
 
 /* guess */
+function drawKnown(){
+  const k=$('known');
+  if(!gdone||revealed){k.classList.add('hide');return}
+  const c=DECK[S.song];
+  k.innerHTML=`<b>${esc(c.t)}</b> <span>· ${esc(c.a)}</span><br><span>Orval: ${guessed!==null&&guessed>=0?esc(S.players[guessed].n):'niemand'}</span>`;
+  k.classList.remove('hide');
+}
+function openModal(){
+  const c=DECK[S.song];
+  $('mSong').innerHTML=`<b>${esc(c.t)}</b><span>${esc(c.a)}</span>`;
+  drawGuess();$('modal').classList.remove('hide');
+}
 function drawGuess(){
   $('guess').innerHTML=S.players.map((q,i)=>`<button class="team${guessed===i?' on':''}" style="--c:${col(i)}" data-g="${i}">${esc(q.n)}${guessed===i?' +1 🍺':''}</button>`).join('')+`<button data-g="-1" class="${guessed===-1?'on':''}">Niemand</button>`;
 }
@@ -287,8 +310,9 @@ $('guess').addEventListener('click',e=>{
   const b=e.target.closest('[data-g]');if(!b)return;
   const g=+b.dataset.g;
   if(guessed!==null&&guessed>=0)S.players[guessed].o=Math.max(0,S.players[guessed].o-1);
-  guessed=guessed===g?null:g;
-  if(guessed!==null&&guessed>=0)S.players[guessed].o++;
+  guessed=g;
+  if(guessed>=0)S.players[guessed].o++;
+  gdone=true;$('modal').classList.add('hide');
   save();render();
 });
 
@@ -311,9 +335,9 @@ function reveal(){
 function nextSong(){if(!S.order.length)S.order=shuffle(DECK.map((_,i)=>i).filter(i=>!S.players.some(p=>p.tl.includes(i))));S.song=S.order.pop()}
 $('act').onclick=()=>{
   if(revealed){S.cur=(S.cur+1)%S.players.length;nextSong();save();newTurn(true)}
+  else if(heard&&!gdone)openModal();
   else if(sel!==null&&!(stealer!==null&&ssel===null))reveal();
 };
-$('skip').onclick=()=>{if(revealed)return;if(stealer!==null)S.players[stealer].o++;nextSong();save();newTurn(false)};
 $('quit').onclick=()=>{if(!revealed&&stealer!==null){S.players[stealer].o++;save()}stop();show('setup');$('resume').classList.remove('hide')};
 $('resBtn').onclick=()=>{S=S||load();if(S){show('game');newTurn(true)}};
 $('again').onclick=()=>{S=null;show('setup');$('resume').classList.add('hide')};
