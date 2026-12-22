@@ -86,7 +86,7 @@ a{color:#fff}
 <p style="margin:0">1. Het team aan beurt tikt op ▶. <b>Alle teams</b> mogen roepen: wie eerst artiest + titel juist heeft, wint een <b>Orval</b>.<br>
 2. Het team aan beurt legt het nummer in zijn tijdlijn: oudste boven, nieuwste onder.<br>
 3. Onthul. Juist gelegd? Kaart erbij.<br>
-4. Fout gelegd? Een ander team mag de kaart <b>stelen voor 1 Orval</b>.<br>
+4. Denk je dat ze fout liggen? Een ander team mag <b>vóór het onthullen</b> een andere plek kiezen voor 1 Orval. Ligt het team aan beurt fout en de stelers juist, dan gaat de kaart naar de stelers.<br>
 5. Eerste team aan het aantal kaarten wint.</p>
 </div>
 <button class="main" id="start">Start het spel</button>
@@ -105,15 +105,15 @@ a{color:#fff}
 <p>Dat team krijgt een Orval.</p>
 <div class="chips" id="guess"></div>
 </div>
-<div class="panel hide" id="stealBox">
-<h3>Stelen voor 1 Orval</h3>
-<p id="stealTxt"></p>
-<div class="chips" id="steal"></div>
 <p class="msg hide" id="stealMsg"></p>
-</div>
 </div>
 <p class="soft small" id="hint">Tik op de plaat. Iedereen mag artiest + titel roepen. Daarna kiest het team aan beurt een plek.</p>
 <div class="tl" id="tl"></div>
+<div class="panel hide" id="stealBox">
+<h3>Stelen? Kost 1 Orval</h3>
+<p id="stealTxt"></p>
+<div class="chips" id="steal"></div>
+</div>
 <div class="row" id="acts">
 <button class="main" id="reveal" disabled>Onthul</button>
 </div>
@@ -141,7 +141,7 @@ const PRE='https://p.scdn.co/mp3-preview/';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='raad-het-jaar-v2';
-let S=null,audio=new Audio(),sel=null,revealed=false,playing=false,guessed=null,stolen=false,wrong=false;
+let S=null,audio=new Audio(),sel=null,revealed=false,playing=false,guessed=null,stealer=null,ssel=null;
 audio.preload='auto';
 
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -167,7 +167,7 @@ function start(){
 function show(id){['setup','game','winner'].forEach(s=>$(s).classList.toggle('hide',s!==id))}
 
 function newTurn(){
-  stop();sel=null;revealed=false;guessed=null;stolen=false;wrong=false;
+  stop();sel=null;revealed=false;guessed=null;stealer=null;ssel=null;
   $('revealBox').classList.add('hide');$('acts').classList.remove('hide');$('acts2').classList.add('hide');
   $('reveal').disabled=true;$('hint').classList.remove('hide');
   audio.src=PRE+DECK[S.song].p;audio.load();
@@ -182,14 +182,20 @@ function draw(){
   scores();
   const ys=p.tl.map(ci=>DECK[ci].y);
   const lab=k=>k===0?`Vóór ${ys[0]}`:k===ys.length?`Na ${ys[ys.length-1]}`:`Tussen ${ys[k-1]} en ${ys[k]}`;
-  const slot=k=>`<button class="slot${sel===k?' sel':''}${revealed?' lock':''}" data-s="${k}">${sel===k?'✓ ':''}${lab(k)}</button>`;
+  const tag=k=>sel===k?`✓ ${esc(p.n)}: `:ssel===k?`✓ ${esc(S.players[stealer].n)} steelt: `:'';
+  const slot=k=>`<button class="slot${sel===k||ssel===k?' sel':''}${revealed||(stealer!==null&&sel===k)?' lock':''}" data-s="${k}">${tag(k)}${lab(k)}</button>`;
   let h='<div class="end">↑ Oudste</div>';
   p.tl.forEach((ci,k)=>{h+=slot(k);const c=DECK[ci];h+=`<div class="tc"><div class="y">${c.y}</div><div><div class="t">${esc(c.t)}</div><div class="a">${esc(c.a)}</div></div></div>`});
   h+=slot(p.tl.length)+'<div class="end">↓ Nieuwste</div>';
   $('tl').innerHTML=h;
   $('left').textContent=`Nog ${S.order.length} nummers in de stapel · winnen met ${S.goal} kaarten`;
 }
-$('tl').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b||revealed)return;sel=+b.dataset.s;$('reveal').disabled=false;draw()});
+$('tl').addEventListener('click',e=>{
+  const b=e.target.closest('[data-s]');if(!b||revealed)return;const k=+b.dataset.s;
+  if(stealer!==null){if(k!==sel)ssel=k}else sel=k;
+  $('reveal').disabled=sel===null||(stealer!==null&&ssel===null);
+  draw();drawSteal();
+});
 
 function stop(){audio.pause();playing=false;$('disc').classList.remove('spin');$('discLbl').textContent='▶'}
 $('disc').onclick=async()=>{
@@ -205,28 +211,33 @@ function drawGuess(){
 }
 function drawSteal(){
   const box=$('stealBox');
-  if(!wrong){box.classList.add('hide');return}
-  box.classList.remove('hide');
-  if(stolen)return;
+  if(revealed||sel===null){box.classList.add('hide');return}
   const c=S.players.map((q,i)=>({q,i})).filter(x=>x.i!==S.cur&&x.q.o>0);
-  $('stealTxt').textContent=c.length?'Kies het team dat steelt. De kaart komt op de juiste plek in hun tijdlijn.':'Geen enkel ander team heeft een Orval om te stelen.';
-  $('steal').innerHTML=c.map(x=>`<button class="steal" data-st="${x.i}">${esc(x.q.n)} steelt (🍺${x.q.o})</button>`).join('');
+  if(stealer===null&&!c.length){box.classList.add('hide');return}
+  box.classList.remove('hide');
+  if(stealer!==null){
+    const q=S.players[stealer];
+    $('stealTxt').textContent=ssel===null?`${q.n}: tik op een andere plek in de tijdlijn hierboven.`:`${q.n} steelt. Klaar? Tik op Onthul.`;
+    $('steal').innerHTML=`<button data-cancel="1">Annuleer (Orval terug)</button>`;
+  }else{
+    $('stealTxt').textContent='Denkt een ander team dat dit fout ligt? Kies wie steelt, daarna een andere plek.';
+    $('steal').innerHTML=c.map(x=>`<button class="steal" data-st="${x.i}">${esc(x.q.n)} steelt (🍺${x.q.o})</button>`).join('');
+  }
 }
 $('guess').addEventListener('click',e=>{
-  const b=e.target.closest('[data-g]');if(!b||stolen)return;
+  const b=e.target.closest('[data-g]');if(!b)return;
   const g=+b.dataset.g;
-  if(guessed!==null&&guessed>=0)S.players[guessed].o--;
+  if(guessed!==null&&guessed>=0)S.players[guessed].o=Math.max(0,S.players[guessed].o-1);
   guessed=guessed===g?null:g;
   if(guessed!==null&&guessed>=0)S.players[guessed].o++;
-  save();drawGuess();drawSteal();scores();
+  save();drawGuess();scores();
 });
 $('steal').addEventListener('click',e=>{
-  const b=e.target.closest('[data-st]');if(!b||stolen)return;
-  const q=S.players[+b.dataset.st];
-  q.o--;ins(q.tl,S.song);stolen=true;
-  $('steal').innerHTML='';$('stealTxt').textContent='';
-  $('stealMsg').textContent=`${q.n} heeft de kaart gestolen!`;$('stealMsg').classList.remove('hide');
-  save();scores();checkWin(q);
+  const b=e.target.closest('button');if(!b||revealed)return;
+  if(b.dataset.cancel){S.players[stealer].o++;stealer=null;ssel=null}
+  else if(b.dataset.st!==undefined){stealer=+b.dataset.st;S.players[stealer].o--;ssel=null}
+  $('reveal').disabled=sel===null||(stealer!==null&&ssel===null);
+  save();scores();draw();drawSteal();
 });
 function checkWin(p){
   if(p.tl.length>=S.goal){setTimeout(()=>{stop();$('wname').textContent=p.n;$('wtxt').textContent=`${p.tl.length} kaarten in de tijdlijn.`;try{localStorage.removeItem(KEY)}catch(e){}show('winner')},1800)}
@@ -236,18 +247,20 @@ $('reveal').onclick=()=>{
   if(sel===null)return;
   revealed=true;
   const p=S.players[S.cur],c=DECK[S.song];
-  const lo=sel>0?DECK[p.tl[sel-1]].y:-1e9,hi=sel<p.tl.length?DECK[p.tl[sel]].y:1e9;
-  const ok=c.y>=lo&&c.y<=hi;
-  wrong=!ok;
+  const fits=k=>{const lo=k>0?DECK[p.tl[k-1]].y:-1e9,hi=k<p.tl.length?DECK[p.tl[k]].y:1e9;return c.y>=lo&&c.y<=hi};
+  const ok=fits(sel);
+  const st=stealer!==null&&!ok&&fits(ssel)?S.players[stealer]:null;
   if(ok)p.tl.splice(sel,0,S.song);
+  if(st)ins(st.tl,S.song);
+  const m=$('stealMsg');m.classList.add('hide');
+  if(stealer!==null){m.textContent=st?`${st.n} steelt de kaart!`:ok?`${S.players[stealer].n} is zijn Orval kwijt.`:`${S.players[stealer].n} lag ook fout. Orval kwijt.`;m.classList.remove('hide')}
   $('verdict').textContent=ok?'Juist gelegd!':'Fout gelegd!';
   $('verdict').className='verdict '+(ok?'ok':'bad');
   $('card').innerHTML=`<div class="y">${c.y}</div><div class="t">${esc(c.t)}</div><div class="a">${esc(c.a)}</div>${c.n?`<div class="n">${esc(c.n)}</div>`:''}<div class="small" style="margin-top:8px"><a style="color:#160f3a" href="https://open.spotify.com/track/${esc(c.id)}" target="_blank" rel="noopener">Volledig in Spotify</a></div>`;
-  $('stealMsg').classList.add('hide');
   $('revealBox').classList.remove('hide');$('acts').classList.add('hide');$('acts2').classList.remove('hide');$('hint').classList.add('hide');
   drawGuess();drawSteal();
   save();draw();
-  if(ok)checkWin(p);
+  if(ok)checkWin(p);if(st)checkWin(st);
 };
 function nextSong(){if(!S.order.length)S.order=shuffle(DECK.map((_,i)=>i).filter(i=>!S.players.some(p=>p.tl.includes(i))));S.song=S.order.pop()}
 $('next').onclick=()=>{S.cur=(S.cur+1)%S.players.length;nextSong();save();newTurn()};
